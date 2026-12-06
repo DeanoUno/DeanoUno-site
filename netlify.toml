@@ -9,6 +9,18 @@
 [functions]
   node_bundler = "esbuild"
 
+[functions."generate-weekly-email"]
+  external_node_modules = ["@netlify/blobs", "jpeg-js"]
+  included_files = ["node_modules/**"]
+
+[functions."newsletter-admin"]
+  external_node_modules = ["@netlify/blobs", "jpeg-js"]
+  included_files = ["node_modules/**"]
+
+[functions."newsletter-image"]
+  external_node_modules = ["@netlify/blobs", "jpeg-js"]
+  included_files = ["node_modules/**"]
+
 [[headers]]
   for = "/email-admin.html"
   [headers.values]
