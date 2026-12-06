@@ -16,7 +16,7 @@
   function link(href, label) {
     return '<a href="' + escape(href) + '" style="color:' + gold + ';text-decoration:underline;">' + label + '</a>';
   }
-  function render(events, { photoUrl = '', companions = true } = {}) {
+  function render(events, { photoUrl = '', week = "this", companions = true } = {}) {
     const rows = [], plain = [];
     for (const event of events) {
       const date = dates.format(new Date(event.start));
@@ -38,7 +38,7 @@
       plain.push(lines.join('\n'));
     }
     if (!rows.length) {
-      plain.push('No remaining public performances this week.');
+      plain.push(week === 'next' ? 'No public performances scheduled for next week.' : 'No remaining public performances this week.');
       rows.push('<tr><td align="right">' + line(plain[0], 17, '#FFFFFF') + '</td></tr>');
     }
     // The URL names a pre-darkened image, keeping the effect in clients without CSS overlays.

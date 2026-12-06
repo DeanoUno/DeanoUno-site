@@ -7,7 +7,7 @@ export function endpoint(handler) {
       return new Response(null,{status:403});
     }
     if(Number(headers['content-length'])>1500000) return new Response(null,{status:413});
-    const result=await handler({context,httpMethod:request.method,headers,body:request.method==='POST'?await request.text():null});
+    const result=await handler({context,week:new URL(request.url).searchParams.get("week"),httpMethod:request.method,headers,body:request.method==='POST'?await request.text():null});
     return new Response(result.body,{status:result.statusCode,headers:result.headers});
   };
 }

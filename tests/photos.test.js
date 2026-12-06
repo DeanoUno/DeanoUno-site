@@ -76,3 +76,16 @@ test("a concurrent update produces a conflict instead of overwriting settings",a
   store.setJSON=async()=>({modified:false});
   await assert.rejects(changePhotos(store,sunday,{action:"photoSettings",selection:"none",brightness:2}),{statusCode:409});
 });
+
+test("switching editions preserves each rotation, manual background and brightness",async()=>{
+  const store=memoryStore();
+  const first=await readPhotos(store,sunday);
+  const nextWeek="2026-12-13";
+  const next=await readPhotos(store,nextWeek);
+  assert.notEqual(first.selectedId,next.selectedId);
+  await changePhotos(store,nextWeek,{action:"photoSettings",selection:"none",brightness:1});
+  assert.deepEqual(await readPhotos(store,sunday),first);
+  const revisited=await readPhotos(store,nextWeek);
+  assert.equal(revisited.imageUrl,null);
+  assert.equal(revisited.brightness,1);
+});

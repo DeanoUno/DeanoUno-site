@@ -1,5 +1,5 @@
 const {photoStore,changePhotos}=require('./photos');
-const {weekEnding}=require('./week');
+const {newsletterWeek}=require('./week');
 const {json,authenticated,login,logout}=require('./admin');
 exports.handler=async event=>{
   if(event.httpMethod!=='POST') return json(405,{message:'Use POST.'},{Allow:'POST'});
@@ -14,7 +14,9 @@ exports.handler=async event=>{
     if(data.action==='login') return await login(store,event,data.password);
     if(data.action==='logout') return await logout(store,event);
     if(!await authenticated(store,event)) return json(401,{message:'Sign in to manage photos.'});
-    return json(200,await changePhotos(store,weekEnding(new Date()),data));
+    const period=newsletterWeek(new Date(),data.week);
+    if(!period || (data.weekEnding && data.weekEnding!==period.end)) return json(409,{message:'Refresh the schedule before editing this week.'});
+    return json(200,await changePhotos(store,period.end,data));
   } catch(error) {
     if([400,404,409,413,415].includes(error.statusCode)) return json(error.statusCode,{message:error.message});
     return json(503,{message:'Newsletter storage is unavailable.'});

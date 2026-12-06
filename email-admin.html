@@ -8,7 +8,7 @@
 <main><h1>Weekly newsletter</h1><p id="status" role="status">Loading schedule…</p>
 <form id="login" hidden><label>Admin password <input id="password" type="password" autocomplete="current-password" required></label><button>Log in</button></form>
 <div id="workspace" hidden>
-<section><h2>Weekly schedule</h2><p id="subject"></p><p id="count"></p><button id="refresh">Refresh schedule</button></section>
+<section><h2>Weekly schedule</h2><label>Newsletter week (Eastern Time) <select id="week"><option value="this">This Week</option><option value="next">Next Week</option></select></label><p id="subject"></p><p id="count"></p><button id="refresh">Refresh schedule</button></section>
 <section><h2>Performance selection</h2><div id="events"></div><label><input type="checkbox" id="companions" checked> Include companion performer and link</label></section>
 <section><h2>Photo selection</h2><div class="controls"><label>Background <select id="selection"></select></label><label>Brightness <select id="brightness"><option value="1">Darkest</option><option value="2">Medium</option><option value="3">Lightest</option></select></label></div><p id="selected"></p></section>
 <section><details id="manager"><summary>Photo Manager</summary><p>Enable photos for weekly rotation. Removed photos stay in previously copied newsletters.</p><label>Add a photo <input type="file" id="upload" accept="image/jpeg,image/png,image/webp"></label><div id="photos"></div></details></section>

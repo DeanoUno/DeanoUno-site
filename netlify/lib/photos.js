@@ -43,22 +43,25 @@ function imagePath(id,level) {
 
 function selectWeek(state, weekEnding) {
   const enabled = state.photos.filter(photo => photo.enabled);
-  const previous = state.rotation;
-  if (previous?.weekEnding === weekEnding && enabled.some(photo => photo.id === previous.id)) return;
-  const weeks = Math.floor(Date.parse(weekEnding)/604800000);
-  let index = weeks % Math.max(1,enabled.length);
-  if (enabled.length > 1 && previous?.id === enabled[index].id) index = (index+1) % enabled.length;
-  state.rotation = {weekEnding, id:enabled[index]?.id || null};
+  const issue = state.weeks[weekEnding];
+  if (enabled.some(photo => photo.id === issue.id)) return;
+  const weekNumber = Math.floor(Date.parse(weekEnding)/604800000);
+  const index = weekNumber % Math.max(1,enabled.length);
+  const ordered = enabled.slice(index).concat(enabled.slice(0,index));
+  const adjacent = Object.entries(state.weeks)
+    .filter(([end]) => Math.abs(Date.parse(end)-Date.parse(weekEnding)) === 604800000)
+    .map(([,other]) => other.id);
+  issue.id = (ordered.find(photo => !adjacent.includes(photo.id)) || ordered[0])?.id || null;
 }
 
-function present(state,store) {
+function present(state,store,issue) {
   const origin = new URL(storeOrigins.get(store) || 'https://deano.uno');
   if (origin.protocol !== "https:") origin.href = "https://deano.uno";
-  const selectedId = state.selection === "none" ? null :
-    state.selection === "auto" ? state.rotation.id : state.selection;
-  const path = selectedId && imagePath(selectedId,state.brightness);
+  const selectedId = issue.selection === "none" ? null :
+    issue.selection === "auto" ? issue.id : issue.selection;
+  const path = selectedId && imagePath(selectedId,issue.brightness);
   return {photos:state.photos.map(photo=>({...photo,thumbnail:imagePath(photo.id,3)})),
-    selection:state.selection,brightness:state.brightness,selectedId,
+    selection:issue.selection,brightness:issue.brightness,selectedId,
     imageUrl:path && new URL(path,origin).href,previewPath:path};
 }
 
@@ -83,6 +86,17 @@ async function manage(store,weekEnding,body) {
   const record = await store.getWithMetadata(key,{type:"json"});
   const state = record?.data || initialState();
   const before = JSON.stringify(state);
+  if (!state.weeks) {
+    state.weeks = {};
+    if (state.rotation) state.weeks[state.rotation.weekEnding] = {
+      id:state.rotation.id, selection:state.selection, brightness:state.brightness
+    };
+    delete state.rotation;
+  }
+  const issue = state.weeks[weekEnding] ||= {selection:state.selection,brightness:state.brightness};
+  for (const end of Object.keys(state.weeks)) {
+    if (Date.parse(end) < Date.parse(weekEnding)-2*604800000) delete state.weeks[end];
+  }
   if (body) {
     const item = state.photos.find(photo=>photo.id===body.id);
     switch (body.action) {
@@ -98,6 +112,9 @@ async function manage(store,weekEnding,body) {
       case "photoRemove":
         if (!item) fail(404,"Photo unavailable.");
         state.photos = state.photos.filter(photo=>photo!==item);
+        for (const other of Object.values(state.weeks)) {
+          if (other.selection === item.id) other.selection = "auto";
+        }
         if (state.selection === item.id) state.selection = "auto";
         break;
       case "photoEnable":
@@ -107,8 +124,8 @@ async function manage(store,weekEnding,body) {
       case "photoSettings":
         if (!["auto","none",...state.photos.map(photo=>photo.id)].includes(body.selection) ||
             ![1,2,3].includes(body.brightness)) fail(400,"Invalid photo settings.");
-        state.selection = body.selection;
-        state.brightness = body.brightness;
+        issue.selection = body.selection;
+        issue.brightness = body.brightness;
         break;
       default: fail(400,"Unknown photo action.");
     }
@@ -119,7 +136,7 @@ async function manage(store,weekEnding,body) {
     const result = await store.setJSON(key,state,condition);
     if (!result.modified) fail(409,"Photos changed in another session. Refresh and try again.");
   }
-  return present(state,store);
+  return present(state,store,issue);
 }
 
 module.exports = {photoStore, readPhotos:(store,week)=>manage(store,week), changePhotos:manage, UPLOAD};

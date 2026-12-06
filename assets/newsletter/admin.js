@@ -26,7 +26,7 @@ function saveOverrides() {
 }
 function updatePreview() {
   const events = schedule.events.filter(event => overrides[event.id] ?? event.included);
-  output = window.Newsletter.render(events, {photoUrl:schedule.photoState.imageUrl,companions:byId('companions').checked});
+  output = window.Newsletter.render(events, {week:schedule.week,photoUrl:schedule.photoState.imageUrl,companions:byId('companions').checked});
   byId('preview').innerHTML = output.html;
   byId('count').textContent = events.length + ' of ' + schedule.events.length + ' performances included through Sunday.';
   byId('copyStatus').textContent = '';
@@ -82,8 +82,9 @@ function drawPhotos() {
     byId('photos').append(card);
   }
 }
-async function load() {
-  const data = await api('generate-weekly-email');
+async function load(week = schedule?.week) {
+  const data = await api('generate-weekly-email' + (week ? '?week=' + week : ''));
+  byId('week').value = data.week;
   schedule = data;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(storageKey())) || {}; } catch {}
@@ -110,13 +111,17 @@ async function work(fn) {
   }
 }
 async function savePhoto(payload) {
-  try { schedule.photoState = await api('newsletter-admin',payload); }
+  try { schedule.photoState = await api('newsletter-admin',{...payload,week:schedule.week,weekEnding:schedule.weekEnding}); }
   finally { if (schedule) { drawPhotos(); updatePreview(); } }
   message('Photo library saved.');
 }
 function mutate(payload) { return work(() => savePhoto(payload)); }
 byId('selection').onchange = byId('brightness').onchange = () => mutate({action:'photoSettings',selection:byId('selection').value,brightness:Number(byId('brightness').value)});
 byId('companions').onchange = () => { saveOverrides(); updatePreview(); };
+byId('week').onchange = () => work(async () => {
+  try { await load(byId('week').value); }
+  finally { if (schedule) byId('week').value = schedule.week; }
+});
 byId('refresh').onclick = () => work(load);
 byId('login').onsubmit = event => {
   event.preventDefault();

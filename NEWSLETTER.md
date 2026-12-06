@@ -17,7 +17,7 @@
 
 ## Preparing an issue
 
-Open `/email-admin.html` over HTTPS and sign in. Sessions last up to seven days. Review remaining performances through Sunday in New York time. Explicitly private bookings and the two known private venues start unchecked. Ambiguous or missing classifications also start unchecked. Use the checkboxes to override individual decisions and the companion option to include or omit the performer link. Performance choices are saved for that week in the current browser.
+Open `/email-admin.html` over HTTPS and sign in. Sessions last up to seven days. Choose This Week for remaining performances through Sunday, or Next Week for the following Monday through Sunday. The selector defaults to Next Week on Sundays and This Week on other days, using New York time. Each edition retains its own performance choices and photo settings. Explicitly private bookings and the two known private venues start unchecked. Ambiguous or missing classifications also start unchecked. Use the checkboxes to override individual decisions and the companion option to include or omit the performer link. Performance choices are saved for that week in the current browser.
 
 Weekly rotation selects from enabled photos. Choose a photograph manually, select no photograph, or adjust brightness. Photo Manager accepts JPEG, PNG, and WebP files. Uploads are resized, converted to JPEG and re-encoded into three muted versions. Removing a photograph takes it out of the library. Existing gallery files and image URLs in previously copied emails stay available. The production library and selection persist in Netlify Blobs across deployments. A deploy preview has its own library.
 
