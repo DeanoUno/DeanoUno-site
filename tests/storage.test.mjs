@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {BlobsServer} from '@netlify/blobs/server';
+import {setEnvironmentContext} from '@netlify/blobs';
+import admin from '../netlify/functions/newsletter-admin.mjs';
+import schedule from '../netlify/functions/generate-weekly-email.mjs';
+import serveImage from '../netlify/functions/newsletter-image.mjs';
+
+test('native functions persist settings and enforce access with local Netlify Blobs',async t=>{
+  const directory=await fs.mkdtemp(path.join(os.tmpdir(),'deanouno-test-'));
+  const token=randomBytes(24).toString('hex');
+  const server=new BlobsServer({directory,token,logger:()=>{}});
+  const {port}=await server.start();
+  t.after(async()=>{await server.stop();await fs.rm(directory,{recursive:true,force:true});});
+  setEnvironmentContext({siteID:'local',token,apiURL:'http://127.0.0.1:'+port});
+  const ctx={ip:'127.0.0.1',deploy:{context:'production'},site:{url:'https://example.org'}};
+  const url='https://example.org/.netlify/functions/';
+  let cookie='';
+  function post(body,extra={'x-newsletter-admin':'1'}) {
+    return admin(new Request(url+'newsletter-admin',{method:'POST',headers:{cookie,'content-type':'application/json',...extra},body:JSON.stringify(body)}),ctx);
+  }
+  const get=()=>schedule(new Request(url+'generate-weekly-email',{headers:{cookie}}),ctx);
+  process.env.NEWSLETTER_ADMIN_PASSWORD=randomBytes(32).toString('hex');
+  assert.equal((await post({action:'photoRemove',id:'deano-1'})).status,401);
+  assert.equal((await post({action:'login'},{})).status,403);
+  assert.equal((await get()).status,401);
+  const login=await post({action:'login',password:process.env.NEWSLETTER_ADMIN_PASSWORD});
+  assert.equal(login.status,200);
+  cookie=login.headers.get('set-cookie').split(';')[0];
+  const bytes=await fs.readFile('assets/newsletter/deano-1-3.jpg');
+  const upload=await post({action:'photoUpload',data:bytes.toString('base64'),name:'Test show'});
+  assert.equal(upload.status,200);
+  const uploaded=(await upload.json()).photos.find(p=>p.name==='Test show');
+  const choose=await post({action:'photoSettings',selection:uploaded.id,brightness:1});
+  const settings=await choose.json();
+  const image=await serveImage(new Request(settings.imageUrl),ctx);
+  assert.equal(image.status,200);assert.equal(image.headers.get('content-type'),'image/jpeg');
+  process.env.WTG_ICAL_URL='https://example.invalid/calendar';
+  const network=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',(input,options)=>input===process.env.WTG_ICAL_URL?new Response('BEGIN:VCALENDAR\nEND:VCALENDAR'):network(input,options));
+  const result=await get();assert.equal(result.status,200);
+  assert.equal((await result.json()).photoState.selectedId,uploaded.id);
+  assert.equal((await post({action:'photoRemove',id:uploaded.id})).status,200);
+  assert.equal((await post({action:'logout'})).status,200);
+  assert.equal((await get()).status,401);
+});

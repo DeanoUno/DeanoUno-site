@@ -1,6 +1,4 @@
-const ICAL_URL =
-  "https://wheresthegig.com/perl/WTGRemote_access.pl?cred=hNNAfSijLmfeaSoGBJlymyG5sjEkvufB";
-
+const { loadCalendar } = require("../lib/calendar");
 const MARVILLA_URL = "https://www.marvillamarzan.com/";
 
 function jsonResponse(statusCode, body) {
@@ -19,48 +17,6 @@ function htmlResponse(statusCode, body) {
   };
 }
 
-function cleanText(value = "") {
-  return String(value)
-    .replace(/\\,/g, ",")
-    .replace(/\\n/g, "\n")
-    .replace(/\r/g, "")
-    .trim();
-}
-
-function unfoldICS(text) {
-  return text.replace(/\r?\n[ \t]/g, "");
-}
-
-function getLineValue(line = "") {
-  const index = line.indexOf(":");
-  return index >= 0 ? line.slice(index + 1) : "";
-}
-
-function parseICSDate(value) {
-  const year = value.slice(0, 4);
-  const month = value.slice(4, 6);
-  const day = value.slice(6, 8);
-  const hour = value.slice(9, 11) || "00";
-  const minute = value.slice(11, 13) || "00";
-
-  return new Date(`${year}-${month}-${day}T${hour}:${minute}:00`);
-}
-
-function formatDate(date) {
-  return date.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric"
-  });
-}
-
-function formatTime(date) {
-  return date.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit"
-  });
-}
-
 function escapeHTML(value = "") {
   return String(value)
     .replace(/&/g, "&amp;")
@@ -68,54 +24,6 @@ function escapeHTML(value = "") {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
-}
-
-function cleanVenueName(summary = "") {
-  return cleanText(summary)
-    .replace(/\s*:\s*Other\s*\(Confirmed\)\s*$/i, "")
-    .replace(/\s*:\s*Club Gig\s*\(Confirmed\)\s*$/i, "")
-    .replace(/\s*\(Confirmed\)\s*$/i, "")
-    .trim();
-}
-
-function hasMarvilla(block = "") {
-  return /marvilla\s+marzan/i.test(block) || /\bmarvilla\b/i.test(block);
-}
-
-function parseEvents(icsText) {
-  const unfolded = unfoldICS(icsText);
-  const blocks = unfolded.split("BEGIN:VEVENT").slice(1);
-
-  return blocks
-    .map((block) => {
-      const lines = block.split(/\r?\n/);
-
-      const summaryLine = lines.find((line) => line.startsWith("SUMMARY"));
-      const locationLine = lines.find((line) => line.startsWith("LOCATION"));
-      const startLine = lines.find((line) => line.startsWith("DTSTART"));
-      const endLine = lines.find((line) => line.startsWith("DTEND"));
-
-      const rawSummary = summaryLine ? getLineValue(summaryLine) : "Live Music";
-      const venue = cleanVenueName(rawSummary);
-      const location = locationLine ? cleanText(getLineValue(locationLine)) : "";
-      const start = startLine ? parseICSDate(getLineValue(startLine)) : null;
-      const end = endLine ? parseICSDate(getLineValue(endLine)) : null;
-      const companionNote = hasMarvilla(block);
-
-      if (!start || !end) return null;
-
-      return {
-        venue,
-        title: venue,
-        location,
-        start,
-        end,
-        dateText: formatDate(start),
-        timeText: `${formatTime(start)} - ${formatTime(end)}`,
-        companionNote
-      };
-    })
-    .filter(Boolean);
 }
 
 function buildPlainText(events) {
@@ -276,17 +184,20 @@ exports.handler = async function (event) {
     const cutoff = new Date(now);
     cutoff.setDate(cutoff.getDate() + days);
 
-    const response = await fetch(ICAL_URL);
-
-    if (!response.ok) {
-      throw new Error(`Where's The Gig returned status ${response.status}`);
-    }
-
-    const icsText = await response.text();
-
-    const events = parseEvents(icsText)
-      .filter((item) => item.start >= now && item.start <= cutoff)
-      .sort((a, b) => a.start - b.start);
+    const events = (await loadCalendar({ now }))
+      .filter(item => item.included && new Date(item.start) >= now && new Date(item.start) <= cutoff)
+      .map(item => {
+        const format = (iso, options) => new Date(iso).toLocaleString("en-US", {
+          timeZone: "America/New_York", ...options
+        });
+        return {
+          venue: item.title, title: item.title, location: item.location,
+          start: item.start, end: item.end, companionNote: Boolean(item.companionNote),
+          dateText: format(item.start, { weekday: "long", month: "long", day: "numeric" }),
+          timeText: [item.start, item.end].filter(Boolean)
+            .map(iso => format(iso, { hour: "numeric", minute: "2-digit" })).join(" - ")
+        };
+      });
 
     const plainText = buildPlainText(events);
     const emailHtml = buildEmailHtml(events);
@@ -314,7 +225,7 @@ exports.handler = async function (event) {
   } catch (error) {
     return htmlResponse(
       500,
-      `<h1>Weekly Email Generator Error</h1><p>${escapeHTML(error.message)}</p>`
+      `<h1>Weekly Email Generator Error</h1><p>Unable to retrieve the calendar.</p>`
     );
   }
 };

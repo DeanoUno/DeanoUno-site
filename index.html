@@ -719,7 +719,7 @@
   }
 
   function getVenueLogo(event) {
-    if (event.logoUrl) return event.logoUrl;
+
 
     const name = `${event.venue || event.title || ''}`.toLowerCase();
 
@@ -803,16 +803,16 @@
     card.className = 'event-card';
 
     const logoMarkup = logoUrl
-      ? `<div class="event-logo-box"><img src="${logoUrl}" alt="${venueName} logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><div class="event-logo-fallback" style="display: none;">${getFallbackInitials(venueName)}</div></div>`
-      : `<div class="event-logo-box"><div class="event-logo-fallback">${getFallbackInitials(venueName)}</div></div>`;
+      ? `<div class="event-logo-box"><img src="${logoUrl}" alt="${escapeHTML(venueName)} logo" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><div class="event-logo-fallback" style="display: none;">${escapeHTML(getFallbackInitials(venueName))}</div></div>`
+      : `<div class="event-logo-box"><div class="event-logo-fallback">${escapeHTML(getFallbackInitials(venueName))}</div></div>`;
 
     card.innerHTML = `
       ${logoMarkup}
       <div class="event-main">
-        <h3>${venueName}</h3>
+        <h3>${escapeHTML(venueName)}</h3>
         ${dateText ? `<p class="event-date">${dateText}</p>` : ''}
         ${timeText ? `<p class="event-meta">${timeText}</p>` : ''}
-        ${shortLocation ? `<p class="event-location">${shortLocation}</p>` : ''}
+        ${shortLocation ? `<p class="event-location">${escapeHTML(shortLocation)}</p>` : ''}
         ${event.companionNote ? '<p class="event-note">With <a href="https://www.marvillamarzan.com/" target="_blank" rel="noopener noreferrer">Marvilla Marzan</a></p>' : ''}
       </div>
     `;
@@ -834,7 +834,7 @@
         ${timeText ? `<p class="schedule-time">${timeText}</p>` : ''}
       </div>
       <div>
-        <p class="schedule-venue">${venueName}</p>
+        <p class="schedule-venue">${escapeHTML(venueName)}</p>
         ${getScheduleLocationMarkup(shortLocation)}
         ${event.companionNote ? '<p class="schedule-note">With <a href="https://www.marvillamarzan.com/" target="_blank" rel="noopener noreferrer">Marvilla Marzan</a></p>' : ''}
       </div>

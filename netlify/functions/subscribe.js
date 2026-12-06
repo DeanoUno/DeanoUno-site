@@ -89,8 +89,7 @@ exports.handler = async function (event) {
 
     return jsonResponse(502, {
       success: false,
-      message: "Unable to join right now. Please try again later.",
-      error: err.message || String(err)
+      message: "Unable to join right now. Please try again later."
     });
   }
 };
