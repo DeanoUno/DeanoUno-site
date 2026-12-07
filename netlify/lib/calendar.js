@@ -169,26 +169,15 @@ function formatEventTimeText(isoString, timeZone = "America/New_York") {
   });
 }
 
-const privateLabel = /\b(?:private|confidential|assisted[\s-]+living|non[\s-]?public|residents?[\s-]+only|members?[\s-]+only|invitation[\s-]+only|invite[\s-]+only|closed to (?:the )?public|not open to (?:the )?public|staff[\s-]+only|wedding|rehearsal)\b/i;
-const knownPrivateVenue = /\b(?:terraces at bonita springs|aviata at santa barbara)\b/i;
-const publicType = /^(?:club gig|concert|public(?: gig| event| performance)?)$/i;
+function isConfirmedPerformance(event) {
+  if ((event.STATUS || "").trim().toUpperCase() !== "CONFIRMED") return false;
+  if (/^(private|confidential)$/i.test((event.CLASS || "").trim())) return false;
 
-function classify(event) {
-  const summary = event.summary || "";
-  const description = event.description || "";
-  const suffix = summary.match(/:\s*([^:()]+?)(?:\s*\([^()]*\))?\s*$/)?.[1];
-  const gigType = description.match(/(?:^|\n)\s*Gig type:\s*([^\n]+)/i)?.[1];
-  const labels = [gigType, suffix, ...(event.categories || [])].filter(Boolean).map(s => s.trim());
-  if (privateLabel.test([event.CLASS, ...labels, summary, event.location, description].join("\n"))) {
-    return ["private", "Marked private or restricted in the calendar"];
-  }
-  if (knownPrivateVenue.test(summary + "\n" + event.location)) return ["private", "Known private engagement"];
-  if (event.STATUS && event.STATUS.toUpperCase() !== "CONFIRMED") return ["review", "Booking status needs review"];
-  if (labels.some(type => !publicType.test(type))) return ["review", "Uncertain gig classification"];
-  if (labels.some(type => publicType.test(type)) || /^PUBLIC$/i.test(event.CLASS || "")) {
-    return ["public", "Public performance classification"];
-  }
-  return ["review", "No public performance classification"];
+  // WTG can identify a non-performance in the heading or the Gig type line.
+  // Other contract types, venue names in LOCATION, and booking notes do not set visibility.
+  const gigType = (event.description || "").match(/^Gig type:[ \t]*([^\n]*)/im)?.[1];
+  const nonPerformance = /\b(?:black[ -]?outs?|rehearsals?)\b/i;
+  return ![event.summary, gigType, ...(event.categories || [])].some(label => nonPerformance.test(label || ""));
 }
 
 // Only the first line of the designated display fields can leave the parser.
@@ -201,7 +190,7 @@ function displayField(value) {
 
 function candidates(rawText, now) {
   return parseEventsFromICS(rawText).flatMap(event => {
-    if (/^CANCELLED$/i.test(event.STATUS || "")) return [];
+    if (!isConfirmedPerformance(event)) return [];
     const startParts = extractICSDateInfo(event.dtstart);
     if (!startParts) return [];
     const zone = event.dtstartParams?.TZID || "America/New_York";
@@ -210,7 +199,6 @@ function candidates(rawText, now) {
     const end = endParts ? floatingTimeInZoneToUtcISOString(endParts, event.dtendParams?.TZID || zone) : null;
     if (Date.parse(end || start) < now.getTime()) return [];
     const title = displayField((event.summary || "").replace(/\s*:\s*.*$/, "").replace(/\s*\(Confirmed\)$/i, "")) || "Live Music";
-    const [classification, reason] = classify(event);
     const roster = (event.description || "").split(/(?:^|\n)Personnel:\s*\n/i)[1] || "";
     const companion = /(?:^|\n)\s*Marvilla Marzan(?:\s*[;\n]|$)/i.test(roster) ||
       /\bwith\s+Marvilla(?: Marzan)?\b/i.test(event.summary || "");
@@ -220,7 +208,7 @@ function candidates(rawText, now) {
       title, location: displayField(event.location), start, end,
       companionNote: companion ? "With Marvilla Marzan" : null,
       dateText: formatEventDateText(start, zone), timeText: formatEventTimeText(start, zone),
-      classification, reason, included: classification === "public"
+      classification: "public", reason: "Confirmed performance", included: true
     }];
   }).sort((a, b) => a.start.localeCompare(b.start));
 }
